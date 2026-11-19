@@ -5048,7 +5048,7 @@ sourceFile은 올해 첨부 PDF의 정확한 파일명, sourcePage는 PDF 첫 �
         function fits() {
           return column.scrollHeight <= column.clientHeight + 1;
         }
-        // 긴 고등부 블록은 DOM Range로 나눈다. 밑줄·문자·선택지의 순서를 보존한다.
+        // 모든 학년의 긴 블록은 DOM Range로 나눈다. 밑줄·문자·선택지의 순서를 보존한다.
         function splitNode(node, offset) {
           const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
           let text,
@@ -5111,6 +5111,16 @@ sourceFile은 올해 첨부 PDF의 정확한 파일명, sourcePage는 PDF 첫 �
                 else high = mid - 1;
               }
               if (low < 1) {
+                // 앞 내용이 단을 거의 채웠다면 새 단에서 다시 시도한다.
+                // 계속 표식뿐인 빈 단에서도 실패하는 경우만 실제 편집 오류다.
+                if (
+                  [...holder.children].some(
+                    (child) => !child.classList.contains("continuation"),
+                  )
+                ) {
+                  next();
+                  continue;
+                }
                 target.replaceChildren();
                 throw new Error(
                   label +
@@ -5140,27 +5150,14 @@ sourceFile은 올해 첨부 PDF의 정확한 파일명, sourcePage는 PDF 첫 �
           column.append(block);
           if (!fits()) {
             block.remove();
-            if (
-              (state.exam.grade.startsWith("고등학교") ||
-                (state.exam.learningMode &&
-                  state.exam.learningMode !== "final")) &&
-              !column.children.length
-            ) {
+            if (!column.children.length) {
               return flowOversized(block, label);
             }
             advance();
             column.append(block);
             if (!fits()) {
               block.remove();
-              if (
-                state.exam.grade.startsWith("고등학교") ||
-                (state.exam.learningMode && state.exam.learningMode !== "final")
-              )
-                return flowOversized(block, label);
-              target.replaceChildren();
-              throw new Error(
-                `${label}이(가) 빈 A4 한 단의 전체 높이를 넘습니다. 검토·수정에서 해당 내용을 확인해 주세요. 남은 공간만 부족한 경우에는 자동으로 다음 단으로 이동하며, 이 메시지는 내용 전체가 한 단에도 들어가지 않을 때 표시됩니다.`,
-              );
+              return flowOversized(block, label);
             }
           }
           return block;
@@ -5181,8 +5178,10 @@ sourceFile은 올해 첨부 PDF의 정확한 파일명, sourcePage는 PDF 첫 �
               append(
                 (i === 0 ? head : "") + questionBlock(q),
                 i === 0 && g.passage
-                  ? `[${g.questions[0].id}~${g.questions.at(-1).id}번] 공통 지문 + ${q.id}번 첫 문항의 합계`
-                  : `${q.id}번 문항(개별 지문·선택지·답안 공간 포함)`,
+                  ? g.questions.length === 1
+                    ? `${q.id}번 지문·문항`
+                    : `${g.questions[0].id}~${g.questions.at(-1).id}번 공통 지문 · ${q.id}번 문항`
+                  : `${q.id}번 문항`,
               ),
             );
           }
